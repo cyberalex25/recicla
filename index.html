@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detector de Basura con IA (Subida de Archivo)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 4px solid #10B981;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .card {
+            background-color: #1F2937;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Style for the file input */
+        .file-input-label {
+            cursor: pointer;
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            background-color: #374151;
+            color: white;
+            border-radius: 0.5rem;
+            transition: background-color 0.3s;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .file-input-label:hover {
+            background-color: #4B5563;
+        }
+        #file-input {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-4xl mx-auto">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500">Detector Ecológico con IA</h1>
+            <p class="text-gray-400 mt-2">Sube una foto de un residuo y aprende a reciclarlo.</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- Image Upload Section -->
+            <div class="card">
+                <h2 class="text-2xl font-semibold mb-4 text-center">Paso 1: Sube la imagen</h2>
+                <div id="image-preview-container" class="w-full aspect-video bg-gray-800 rounded-lg flex items-center justify-center overflow-hidden border border-gray-700 mb-4">
+                    <img id="image-preview" src="" class="hidden w-full h-full object-contain">
+                    <p id="image-placeholder" class="text-gray-500 text-center px-4">Aquí se verá la vista previa de tu imagen.</p>
+                </div>
+                <input type="file" id="file-input" accept="image/*">
+                <label for="file-input" class="file-input-label w-full text-center">
+                    Seleccionar Archivo
+                </label>
+                <button id="analyze-btn" class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg px-6 py-3 transition duration-300 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:bg-gray-500 disabled:cursor-not-allowed" disabled>
+                    Analizar Residuo
+                </button>
+            </div>
+
+            <!-- Results Section -->
+            <div class="card">
+                <h2 class="text-2xl font-semibold mb-4 text-center">Paso 2: Resultados del Análisis</h2>
+                <div id="results-container" class="space-y-6">
+                    <div id="placeholder" class="text-center text-gray-500 py-10">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                        <p class="mt-2">Los resultados aparecerán aquí.</p>
+                    </div>
+                    <div id="loader" class="hidden flex-col items-center justify-center text-center py-10">
+                        <div class="loader"></div>
+                        <p class="mt-4 text-gray-400">Analizando con IA... Esto puede tomar un momento.</p>
+                    </div>
+                    <div id="analysis-results" class="hidden">
+                        <div class="mb-4"><h3 class="text-lg font-bold text-green-400">Objeto Identificado:</h3><p id="item-name" class="text-gray-300"></p></div>
+                        <div class="mb-4"><h3 class="text-lg font-bold text-blue-400">¿Cómo reciclarlo?</h3><p id="recycling-info" class="text-gray-300"></p></div>
+                        <div><h3 class="text-lg font-bold text-red-400">Impacto Ambiental Negativo:</h3><p id="impact-info" class="text-gray-300"></p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const imagePreview = document.getElementById('image-preview');
+        const imagePlaceholder = document.getElementById('image-placeholder');
+        const loader = document.getElementById('loader');
+        const placeholder = document.getElementById('placeholder');
+        const analysisResults = document.getElementById('analysis-results');
+        const itemName = document.getElementById('item-name');
+        const recyclingInfo = document.getElementById('recycling-info');
+        const impactInfo = document.getElementById('impact-info');
+        let base64ImageData = null;
+
+        const apiKey = "AIzaSyBjpUI-muP2nrmO4iF-KquXWLMDJks4TkA"; // <-- Pega tu clave aquí (si aún no lo has hecho)
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            const fileLabel = document.querySelector('label[for="file-input"]');
+
+            if (file) {
+                // 1. Give immediate visual feedback
+                fileLabel.textContent = `Archivo: ${file.name}`;
+                
+                const reader = new FileReader();
+
+                // 2. Setup what happens on successful file read
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                    imagePreview.classList.remove('hidden');
+                    imagePlaceholder.classList.add('hidden');
+                    analyzeBtn.disabled = false;
+                    base64ImageData = e.target.result.split(',')[1];
+                };
+
+                // 3. Setup what happens on file read error
+                reader.onerror = () => {
+                    imagePlaceholder.textContent = "Error al leer el archivo. Por favor, intenta con otra imagen.";
+                    imagePlaceholder.classList.remove('hidden');
+                    imagePreview.classList.add('hidden');
+                    fileLabel.textContent = "Seleccionar Archivo";
+                    analyzeBtn.disabled = true;
+                };
+                
+                // 4. Start reading the file
+                reader.readAsDataURL(file);
+
+            } else {
+                // Reset UI if user cancels file selection
+                fileLabel.textContent = "Seleccionar Archivo";
+                analyzeBtn.disabled = true;
+                imagePreview.classList.add('hidden');
+                imagePlaceholder.textContent = "Aquí se verá la vista previa de tu imagen.";
+                imagePlaceholder.classList.remove('hidden');
+            }
+        });
+
+        async function analyzeImage() {
+            if (!base64ImageData) return;
+
+            analyzeBtn.disabled = true;
+            placeholder.classList.add('hidden');
+            analysisResults.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            const systemPrompt = "Eres un experto en reciclaje y medio ambiente. Analiza la imagen proporcionada. Si contiene un tipo de residuo o basura, identifica el objeto principal. Responde ÚNICAMENTE con un objeto JSON válido que siga este esquema: { \"item_name\": \"string\", \"recycling_info\": \"string\", \"negative_impact\": \"string\" }. Si la imagen no contiene basura, el valor de todas las propiedades debe ser 'No se detectó ningún residuo'. Tu respuesta debe estar en español.";
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: systemPrompt },
+                        { inlineData: { mimeType: "image/jpeg", data: base64ImageData } }
+                    ]
+                }],
+                generationConfig: { responseMimeType: "application/json" }
+            };
+            
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
+                
+                const result = await response.json();
+                const jsonText = result.candidates[0].content.parts[0].text;
+                const data = JSON.parse(jsonText);
+                displayResults(data);
+
+            } catch (error) {
+                console.error("Error analyzing image:", error);
+                displayResults({
+                    item_name: "Error",
+                    recycling_info: "No se pudo analizar la imagen. Asegúrate de que tu clave de API sea correcta.",
+                    negative_impact: "Revisa la consola para más detalles."
+                });
+            } finally {
+                // Re-enable button but don't reset the file name label
+                analyzeBtn.disabled = false; 
+                loader.classList.add('hidden');
+            }
+        }
+
+        function displayResults(data) {
+            itemName.textContent = data.item_name || "No se detectó residuo.";
+            recyclingInfo.textContent = data.recycling_info || "Intenta con una imagen más clara.";
+            impactInfo.textContent = data.negative_impact || "";
+            analysisResults.classList.remove('hidden');
+        }
+
+        analyzeBtn.addEventListener('click', analyzeImage);
+    </script>
+</body>
+</html>
+
